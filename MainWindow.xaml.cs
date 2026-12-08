@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using Microsoft.Data.Sqlite;
 
 namespace MemoriasAtelie
 {
@@ -26,13 +27,12 @@ namespace MemoriasAtelie
             ConfigurarEstruturaEBackup();
 
             // 1º Garante que o arquivo do banco existe e tem as tabelas necessárias
-            MemoriasAtelie.GerenciadorBanco.InicializarEstruturaPadrao();
+            GerenciadorBanco.InicializarEstruturaPadrao();
 
             // 2º Sincroniza e mescla automaticamente as novidades vindas do banco do Android
-            MemoriasAtelie.SincronizadorLocal.SincronizarComAndroid();
+            SincronizadorLocal.SincronizarComAndroid();
         }
 
-        // Adicione este método dentro da classe MainWindow em MainWindow.xaml.cs
         private void MenuRelatorioEncomendas_Click(object sender, RoutedEventArgs e)
         {
             AreaConteudo.Content = new TelaConsultaEncomendas();
@@ -60,7 +60,7 @@ namespace MemoriasAtelie
                 if (!Directory.Exists(pastaFotos)) Directory.CreateDirectory(pastaFotos);
                 if (!Directory.Exists(pastaBackups)) Directory.CreateDirectory(pastaBackups);
 
-                string caminhoBancoOriginal = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "memoriasWindows.db");
+                string caminhoBancoOriginal = GerenciadorBanco.ObterCaminhoBanco();
 
                 if (System.IO.File.Exists(caminhoBancoOriginal))
                 {
@@ -99,10 +99,21 @@ namespace MemoriasAtelie
         {
             try
             {
+                // Sincroniza alterações antes de fechar para deixar o banco do Android atualizado
+                SincronizadorLocal.SincronizarComAndroid();
+
+                // Libera eventuais bloqueios do arquivo SQLite no pool de conexões
+                SqliteConnection.ClearAllPools();
+
                 string pastaDocumentos = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
                 string pastaBackups = System.IO.Path.Combine(pastaDocumentos, "MemoriasAtelie", "Backups");
 
-                string caminhoBancoOriginal = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "memoriasWindows.db");
+                if (!Directory.Exists(pastaBackups))
+                {
+                    Directory.CreateDirectory(pastaBackups);
+                }
+
+                string caminhoBancoOriginal = GerenciadorBanco.ObterCaminhoBanco();
 
                 if (System.IO.File.Exists(caminhoBancoOriginal))
                 {
@@ -113,12 +124,13 @@ namespace MemoriasAtelie
 
                     Clipboard.SetText(caminhoDestino);
 
-                    MessageBox.Show($"Sessão encerrada com segurança!\n\n" +
-                                    $"O backup foi salvo em:\n{caminhoDestino}\n\n" +
-                                    $"✨ O caminho foi copiado automaticamente! Basta usar o Ctrl+V no Google Drive para encontrá-lo.",
-                                    "Backup de Fechamento Concluído",
-                                    MessageBoxButton.OK,
-                                    MessageBoxImage.Information);
+                    MessageBox.Show(
+                        $"Sessão encerrada com segurança!\n\n" +
+                        $"O backup foi salvo em:\n{caminhoDestino}\n\n" +
+                        $"✨ O caminho foi copiado automaticamente! Basta usar o Ctrl+V no Google Drive para encontrá-lo.",
+                        "Backup de Fechamento Concluído",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
                 }
             }
             catch (Exception ex)
@@ -145,12 +157,6 @@ namespace MemoriasAtelie
                     MessageBox.Show("Não foi possível ampliar esta imagem: " + ex.Message);
                 }
             }
-        }
-
-        private void FecharZoomGlobal_Click(object sender, MouseButtonEventArgs e)
-        {
-            GridZoomGlobal.Visibility = Visibility.Collapsed;
-            ImgZoomGlobalPreview.Source = null;
         }
 
         private void FecharZoomGlobal_Click(object sender, RoutedEventArgs e)

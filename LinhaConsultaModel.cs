@@ -8,6 +8,7 @@ namespace MemoriasAtelie
     public class LinhaConsultaModel
     {
         public int Id { get; set; }
+        public string Uuid { get; set; }
         public string DataFormatada { get; set; }
         public string NomeCliente { get; set; }
         public string Produto { get; set; }

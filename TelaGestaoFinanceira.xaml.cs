@@ -319,10 +319,16 @@ namespace MemoriasAtelie
                         using (var conexao = new SqliteConnection(stringConexao))
                         {
                             conexao.Open();
-                            string query = "UPDATE Encomendas SET Status = @Status WHERE Id = @Id;";
+                            string query = @"UPDATE Encomendas 
+					 SET Status = @Status, 
+                     UltimaAtualizacao = @UltimaAtualizacao, 
+                     DispositivoOrigem = @DispositivoOrigem 
+					 WHERE Id = @Id;";
                             using (var cmd = new SqliteCommand(query, conexao))
                             {
                                 cmd.Parameters.AddWithValue("@Status", novoStatusProducao);
+								cmd.Parameters.AddWithValue("@UltimaAtualizacao", DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+								cmd.Parameters.AddWithValue("@DispositivoOrigem", "Windows");
                                 cmd.Parameters.AddWithValue("@Id", linha.Id);
                                 cmd.ExecuteNonQuery();
                             }
@@ -364,10 +370,16 @@ namespace MemoriasAtelie
                         using (var conexao = new SqliteConnection(stringConexao))
                         {
                             conexao.Open();
-                            string query = "UPDATE Encomendas SET ValorPago = @ValorPago WHERE Id = @Id;";
+                            string query = @"UPDATE Encomendas 
+					 SET ValorPago = @ValorPago, 
+                     UltimaAtualizacao = @UltimaAtualizacao, 
+                     DispositivoOrigem = @DispositivoOrigem 
+					 WHERE Id = @Id;";
                             using (var cmd = new SqliteCommand(query, conexao))
                             {
                                 cmd.Parameters.AddWithValue("@ValorPago", novoValorPago);
+								cmd.Parameters.AddWithValue("@UltimaAtualizacao", DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+								cmd.Parameters.AddWithValue("@DispositivoOrigem", "Windows");
                                 cmd.Parameters.AddWithValue("@Id", linha.Id);
                                 cmd.ExecuteNonQuery();
                             }

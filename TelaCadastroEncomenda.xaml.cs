@@ -2,6 +2,7 @@
 using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -153,12 +154,13 @@ namespace MemoriasAtelie
                         }
                     }
 
-                    string queryInsert = @"INSERT INTO Produtos (Nome, UltimaAtualizacao, DispositivoOrigem) 
-                                           VALUES (@Nome, @UltimaAtualizacao, @DispositivoOrigem);";
+                    string queryInsert = @"INSERT INTO Produtos (Uuid, Nome, UltimaAtualizacao, DispositivoOrigem) 
+                                           VALUES (@Uuid, @Nome, @UltimaAtualizacao, @DispositivoOrigem);";
                     using (var cmdInsert = new SqliteCommand(queryInsert, conexao))
                     {
+                        cmdInsert.Parameters.AddWithValue("@Uuid", Guid.NewGuid().ToString());
                         cmdInsert.Parameters.AddWithValue("@Nome", novoProduto);
-                        cmdInsert.Parameters.AddWithValue("@UltimaAtualizacao", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                        cmdInsert.Parameters.AddWithValue("@UltimaAtualizacao", DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
                         cmdInsert.Parameters.AddWithValue("@DispositivoOrigem", "Windows");
                         cmdInsert.ExecuteNonQuery();
                     }
@@ -239,7 +241,6 @@ namespace MemoriasAtelie
             }
         }
 
-
         private void BtnAnexarFotos_Click(object sender, RoutedEventArgs e)
         {
             var openFileDialog = new OpenFileDialog
@@ -298,8 +299,6 @@ namespace MemoriasAtelie
             }
         }
 
-
-
         private void AtualizarGaleriaFotos()
         {
             IcFotosAnexadas.ItemsSource = null;
@@ -321,7 +320,7 @@ namespace MemoriasAtelie
                 return;
             }
 
-            double.TryParse(valorTexto, out double valor);
+            double.TryParse(valorTexto.Replace(",", "."), NumberStyles.Any, CultureInfo.InvariantCulture, out double valor);
             string fotosCaminhosStr = string.Join(";", caminhosFotosAnexadas);
             int clienteId = ObterIdClientePorNome(nomeCliente);
 
@@ -337,19 +336,28 @@ namespace MemoriasAtelie
                 {
                     conexao.Open();
                     string query;
+                    string uuidRegistro = estaEditando
+                        ? (!string.IsNullOrWhiteSpace(encomendaEdicao?.Uuid) ? encomendaEdicao.Uuid.Trim() : ObterUuidEncomendaPorId(conexao, encomendaEdicao.Id))
+                        : Guid.NewGuid().ToString();
 
                     if (estaEditando)
                     {
-                        query = @"UPDATE Encomendas 
-                                  SET ClienteId = @ClienteId, Produto = @Produto, Descricao = @Descricao, 
-                                      FotosCaminhos = @FotosCaminhos, Valor = @Valor, Status = @Status, Data = @Data,
-                                      UltimaAtualizacao = @UltimaAtualizacao, DispositivoOrigem = @DispositivoOrigem
-                                  WHERE Id = @Id;";
+                        query = !string.IsNullOrWhiteSpace(uuidRegistro)
+                            ? @"UPDATE Encomendas 
+                                SET ClienteId = @ClienteId, Produto = @Produto, Descricao = @Descricao, 
+                                    FotosCaminhos = @FotosCaminhos, Valor = @Valor, Status = @Status, Data = @Data,
+                                    UltimaAtualizacao = @UltimaAtualizacao, DispositivoOrigem = @DispositivoOrigem
+                                WHERE Uuid = @Uuid;"
+                            : @"UPDATE Encomendas 
+                                SET Uuid = @UuidNovo, ClienteId = @ClienteId, Produto = @Produto, Descricao = @Descricao, 
+                                    FotosCaminhos = @FotosCaminhos, Valor = @Valor, Status = @Status, Data = @Data,
+                                    UltimaAtualizacao = @UltimaAtualizacao, DispositivoOrigem = @DispositivoOrigem
+                                WHERE Id = @Id;";
                     }
                     else
                     {
-                        query = @"INSERT INTO Encomendas (ClienteId, Produto, Descricao, FotosCaminhos, Valor, ValorPago, Status, Data, UltimaAtualizacao, DispositivoOrigem) 
-                 VALUES (@ClienteId, @Produto, @Descricao, @FotosCaminhos, @Valor, @ValorPago, @Status, @Data, @UltimaAtualizacao, @DispositivoOrigem);";
+                        query = @"INSERT INTO Encomendas (Uuid, ClienteId, Produto, Descricao, FotosCaminhos, Valor, ValorPago, Status, Data, UltimaAtualizacao, DispositivoOrigem) 
+                                  VALUES (@Uuid, @ClienteId, @Produto, @Descricao, @FotosCaminhos, @Valor, @ValorPago, @Status, @Data, @UltimaAtualizacao, @DispositivoOrigem);";
                     }
 
                     using (var cmd = new SqliteCommand(query, conexao))
@@ -361,12 +369,21 @@ namespace MemoriasAtelie
                         cmd.Parameters.AddWithValue("@Valor", valor);
                         cmd.Parameters.AddWithValue("@Status", status);
                         cmd.Parameters.AddWithValue("@Data", data);
-
-                        cmd.Parameters.AddWithValue("@UltimaAtualizacao", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                        cmd.Parameters.AddWithValue("@UltimaAtualizacao", DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
                         cmd.Parameters.AddWithValue("@DispositivoOrigem", "Windows");
 
-                        if (estaEditando)
+                        if (!estaEditando)
                         {
+                            cmd.Parameters.AddWithValue("@Uuid", uuidRegistro);
+                            cmd.Parameters.AddWithValue("@ValorPago", 0.0);
+                        }
+                        else if (!string.IsNullOrWhiteSpace(uuidRegistro))
+                        {
+                            cmd.Parameters.AddWithValue("@Uuid", uuidRegistro);
+                        }
+                        else
+                        {
+                            cmd.Parameters.AddWithValue("@UuidNovo", Guid.NewGuid().ToString());
                             cmd.Parameters.AddWithValue("@Id", encomendaEdicao.Id);
                         }
 
@@ -387,6 +404,23 @@ namespace MemoriasAtelie
             catch (Exception ex)
             {
                 MessageBox.Show("Erro ao salvar encomenda: " + ex.Message, "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private string ObterUuidEncomendaPorId(SqliteConnection conexao, int id)
+        {
+            try
+            {
+                using (var cmd = new SqliteCommand("SELECT Uuid FROM Encomendas WHERE Id = @Id;", conexao))
+                {
+                    cmd.Parameters.AddWithValue("@Id", id);
+                    var res = cmd.ExecuteScalar();
+                    return res != null && res != DBNull.Value ? res.ToString().Trim() : "";
+                }
+            }
+            catch
+            {
+                return "";
             }
         }
 
@@ -419,7 +453,7 @@ namespace MemoriasAtelie
             CboClientes.Text = encomendaEdicao.NomeCliente;
             CboProdutos.Text = encomendaEdicao.Produto;
             TxtDescricao.Text = encomendaEdicao.Descricao;
-            TxtValor.Text = encomendaEdicao.Valor.ToString();
+            TxtValor.Text = encomendaEdicao.Valor.ToString(CultureInfo.InvariantCulture);
 
             foreach (var item in CboStatus.Items)
             {

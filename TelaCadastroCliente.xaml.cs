@@ -21,6 +21,7 @@ namespace MemoriasAtelie
             string nome = TxtNome.Text.Trim();
             string telefone = TxtTelefone.Text.Trim();
             string medidas = TxtMedidas.Text.Trim();
+            string uuidCliente = Guid.NewGuid().ToString();
 
             if (string.IsNullOrEmpty(nome) || string.IsNullOrEmpty(telefone))
             {
@@ -34,17 +35,16 @@ namespace MemoriasAtelie
                 {
                     conexao.Open();
                     // ALTERADO: Incluído as novas colunas no INSERT
-                    string comandoInserir = @"INSERT INTO Clientes (Nome, Whatsapp, Medidas, UltimaAtualizacao, DispositivoOrigem) 
-                                             VALUES (@Nome, @Whatsapp, @Medidas, @UltimaAtualizacao, @DispositivoOrigem);";
+                    string comandoInserir = @"INSERT INTO Clientes (Uuid, Nome, Whatsapp, Medidas, UltimaAtualizacao, DispositivoOrigem) 
+                         VALUES (@Uuid, @Nome, @Whatsapp, @Medidas, @UltimaAtualizacao, @DispositivoOrigem);";
 
                     using (var comando = new SqliteCommand(comandoInserir, conexao))
                     {
+                        comando.Parameters.AddWithValue("@Uuid", uuidCliente);
                         comando.Parameters.AddWithValue("@Nome", nome);
                         comando.Parameters.AddWithValue("@Whatsapp", telefone);
                         comando.Parameters.AddWithValue("@Medidas", medidas);
-
-                        // ALTERADO: Novos parâmetros adicionados
-                        comando.Parameters.AddWithValue("@UltimaAtualizacao", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                        comando.Parameters.AddWithValue("@UltimaAtualizacao", DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
                         comando.Parameters.AddWithValue("@DispositivoOrigem", "Windows");
 
                         comando.ExecuteNonQuery();
